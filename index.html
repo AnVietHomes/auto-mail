@@ -50,12 +50,8 @@
       transition: opacity 0.8s ease;
     }
 
-    body.matrix-active {
-      background-color: #000;
-    }
-    body.matrix-active #matrixCanvas {
-      opacity: 1;
-    }
+    body.matrix-active { background-color: #000; }
+    body.matrix-active #matrixCanvas { opacity: 1; }
     body.matrix-active .container {
       background: rgba(15, 20, 28, 0.45);
       backdrop-filter: blur(10px);
@@ -213,6 +209,51 @@
       color: #ffffff;
     }
 
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .preview-modes { display: flex; gap: 8px; }
+    .mode-btn {
+      width: auto;
+      padding: 8px 14px;
+      font-size: 12px;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      box-shadow: none;
+    }
+    .mode-btn.active {
+      background: rgba(59, 130, 246, 0.22);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .preview-stage {
+      background: #0b0d12;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      overflow: auto;
+      max-height: 680px;
+    }
+    #mailPreviewFrame {
+      width: 100%;
+      height: 620px;
+      border: none;
+      border-radius: 10px;
+      background: #ffffff;
+      transition: width 0.25s ease, margin 0.25s ease;
+    }
+    #mailPreviewFrame.mobile-mode {
+      width: 390px;
+      margin: 0 auto;
+      display: block;
+    }
+
     #progressBar {
       width: 100%;
       height: 12px;
@@ -354,6 +395,22 @@
     </div>
 
     <div class="section">
+      <div class="section-title">Xem trước giao diện mail (Live Preview)</div>
+      <div class="preview-toolbar">
+        <span style="font-size: 13px; color: var(--text-muted);">
+          Tự cập nhật khi đổi màu, logo, nội dung, link tải hoặc chọn file CSV. Ảnh thư mời riêng hiển thị khung mẫu nếu chưa đọc từ Drive.
+        </span>
+        <div class="preview-modes">
+          <button type="button" id="btnDesktopPreview" class="mode-btn active" onclick="setPreviewMode('desktop')">PC (Ngang)</button>
+          <button type="button" id="btnMobilePreview" class="mode-btn" onclick="setPreviewMode('mobile')">Mobile (Dọc)</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <iframe id="mailPreviewFrame" title="Preview Email"></iframe>
+      </div>
+    </div>
+
+    <div class="section">
       <div class="section-title">4. Gửi Test & Thực Thi</div>
       <div class="grid-2" style="align-items: end; margin-bottom: 18px;">
         <div class="form-group" style="margin-bottom: 0;">
@@ -427,13 +484,24 @@
 
     let logoBase64 = "";
     let logoMime = "";
+    let previewMode = "desktop";
+    let sampleInviteFileName = "thu-moi-mau.png";
+    let samplePerson = {
+      name: "Nguyễn Văn Mẫu",
+      title: "Trưởng phòng Marketing",
+      department: "Chi nhánh Quảng Ninh",
+      division: "Khối Kinh doanh"
+    };
 
     document.getElementById('logoUpload').addEventListener('change', function(e) {
       const file = e.target.files[0];
       if (!file) return;
       logoMime = file.type;
       const reader = new FileReader();
-      reader.onload = function(evt) { logoBase64 = evt.target.result; };
+      reader.onload = function(evt) {
+        logoBase64 = evt.target.result;
+        renderLivePreview();
+      };
       reader.readAsDataURL(file);
     });
 
@@ -565,6 +633,88 @@
         .replace(/{{Download_Url}}/g, downloadUrl);
     }
 
+    function setPreviewMode(mode) {
+      previewMode = mode;
+      const frame = document.getElementById('mailPreviewFrame');
+      frame.classList.toggle('mobile-mode', mode === 'mobile');
+      document.getElementById('btnDesktopPreview').classList.toggle('active', mode === 'desktop');
+      document.getElementById('btnMobilePreview').classList.toggle('active', mode === 'mobile');
+      renderLivePreview();
+    }
+
+    function renderLivePreview() {
+      const frame = document.getElementById('mailPreviewFrame');
+      if (!frame) return;
+
+      const logoSrc = logoBase64 || 'logodark.svg';
+      const placeholderInviteSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="680" viewBox="0 0 520 680">
+          <rect width="520" height="680" rx="18" fill="#1e293b"/>
+          <text x="260" y="320" fill="#e2e8f0" font-family="Arial,sans-serif" font-size="20" text-anchor="middle">ẢNH THƯ MỜI CÁ NHÂN (DRIVE)</text>
+          <text x="260" y="356" fill="#94a3b8" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">${sampleInviteFileName}</text>
+        </svg>`
+      )}`;
+
+      let html = buildPreparedTemplate()
+        .replace(/{{Ho_Ten}}/g, samplePerson.name)
+        .replace(/{{Chuc_Danh_Block}}/g, buildChucDanhBlock(samplePerson.title, samplePerson.department, samplePerson.division))
+        .replace(/cid:logo_event/g, logoSrc)
+        .replace(/cid:thu_moi_image/g, placeholderInviteSvg);
+
+      if (previewMode === 'mobile') {
+        html = html.replace(
+          '</style>',
+          '.col-split{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;}</style>'
+        );
+      }
+
+      frame.srcdoc = html;
+    }
+
+    async function syncCsvSample() {
+      const csvFile = document.getElementById('csvUpload').files[0];
+      if (!csvFile) {
+        samplePerson = {
+          name: "Nguyễn Văn Mẫu",
+          title: "Trưởng phòng Marketing",
+          department: "Chi nhánh Quảng Ninh",
+          division: "Khối Kinh doanh"
+        };
+        sampleInviteFileName = "thu-moi-mau.png";
+        renderLivePreview();
+        return;
+      }
+
+      try {
+        const text = await csvFile.text();
+        const rows = text.split(/\r?\n/).filter(r => r.trim() !== "");
+        if (rows.length > 1) {
+          const cols = parseCSVLine(rows[1]);
+          samplePerson = {
+            name: cols[1] || "Nguyễn Văn Mẫu",
+            title: cols[2] || "",
+            department: cols[3] || "",
+            division: cols[4] || ""
+          };
+          sampleInviteFileName = cols[5] || "thu-moi-mau.png";
+        }
+      } catch (_) {}
+      renderLivePreview();
+    }
+
+    [
+      'bgHeader', 'bgMain', 'bgContent', 'titleLogo', 'eventName',
+      'mainContent', 'timeText', 'locationText', 'dateText', 'downloadUrl'
+    ].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', renderLivePreview);
+        el.addEventListener('change', renderLivePreview);
+      }
+    });
+    document.getElementById('csvUpload').addEventListener('change', syncCsvSample);
+    window.addEventListener('DOMContentLoaded', renderLivePreview);
+
     async function callGasApi(payload) {
       const response = await fetch(GAS_WEB_APP_URL, {
         method: 'POST',
@@ -621,36 +771,14 @@
       sendBtn.disabled = true;
       startMatrixEffect();
 
-      let sample = {
-        name: "Nguyễn Văn Mẫu",
-        title: "Trưởng phòng Marketing",
-        department: "Chi nhánh Quảng Ninh",
-        division: "Khối Kinh doanh",
-        imageFileName: ""
-      };
+      await syncCsvSample();
 
-      const csvFile = document.getElementById('csvUpload').files[0];
-      if (csvFile) {
-        const text = await csvFile.text();
-        const rows = text.split(/\r?\n/).filter(r => r.trim() !== "");
-        if (rows.length > 1) {
-          const cols = parseCSVLine(rows[1]);
-          sample = {
-            name: cols[1] || sample.name,
-            title: cols[2] || "",
-            department: cols[3] || "",
-            division: cols[4] || "",
-            imageFileName: cols[5] || ""
-          };
-        }
-      }
-
-      const matrixLogger = createMatrixLogLine(logBox, `[TEST] ${sample.name} (${testEmail})`);
+      const matrixLogger = createMatrixLogLine(logBox, `[TEST] ${samplePerson.name} (${testEmail})`);
       const payload = {
         email: testEmail,
-        name: sample.name,
-        chucDanhBlock: buildChucDanhBlock(sample.title, sample.department, sample.division),
-        imageFileName: sample.imageFileName,
+        name: samplePerson.name,
+        chucDanhBlock: buildChucDanhBlock(samplePerson.title, samplePerson.department, samplePerson.division),
+        imageFileName: sampleInviteFileName === "thu-moi-mau.png" ? "" : sampleInviteFileName,
         driveFolderId: driveId,
         subject,
         preparedHtmlTemplate: buildPreparedTemplate(),
