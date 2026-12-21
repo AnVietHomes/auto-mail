@@ -70,14 +70,8 @@
     }
 
     @keyframes revealStagger {
-      from {
-        opacity: 0;
-        transform: translateY(14px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .reveal-item {
@@ -225,10 +219,7 @@
       height: 48px;
       padding: 0 18px;
     }
-    .test-btn:hover {
-      background: rgba(59, 130, 246, 0.3);
-      color: #ffffff;
-    }
+    .test-btn:hover { background: rgba(59, 130, 246, 0.3); color: #ffffff; }
 
     .preview-toolbar {
       display: flex;
@@ -367,18 +358,14 @@
           <input type="color" id="bgContent" value="#e0f2fe">
         </div>
       </div>
-      <div class="grid-3" style="margin-bottom: 0;">
+      <div class="grid-2" style="margin-bottom: 0;">
         <div class="form-group" style="margin-bottom: 0;">
           <label>Upload Logo Sự Kiện (PNG/Trong suốt):</label>
           <input type="file" id="logoUpload" accept="image/*">
         </div>
         <div class="form-group" style="margin-bottom: 0;">
-          <label>Ảnh nền Mail - PC (ngang, tùy chọn):</label>
+          <label>Ảnh nền Mail (tùy chọn - nén dưới 500KB để người nhận tải nhanh):</label>
           <input type="file" id="bgImageUpload" accept="image/*">
-        </div>
-        <div class="form-group" style="margin-bottom: 0;">
-          <label>Ảnh nền Mail - Mobile (dọc, tùy chọn):</label>
-          <input type="file" id="bgMobileUpload" accept="image/*">
         </div>
       </div>
     </div>
@@ -423,7 +410,7 @@
       <div class="section-title">Xem trước giao diện mail (Live Preview)</div>
       <div class="preview-toolbar">
         <span style="font-size: 13px; color: var(--text-muted);">
-          Preview có hiệu ứng xuất hiện từng khối; mail gửi đi giữ bố cục tĩnh an toàn trên mọi client.
+          Ảnh nhúng inline được tối ưu để hiển thị đầy đủ trên cả hộp thư người nhận PC lẫn Mobile.
         </span>
         <div class="preview-modes">
           <button type="button" id="btnReplayAnim" class="mode-btn" onclick="replayPreviewAnimation()">Phát lại hiệu ứng</button>
@@ -456,7 +443,6 @@
   </div>
 
   <script>
-    // --- MATRIX BACKGROUND ---
     const canvas = document.getElementById('matrixCanvas');
     const ctx = canvas.getContext('2d');
     let matrixInterval = null;
@@ -481,18 +467,14 @@
       for (let i = 0; i < drops.length; i++) {
         const text = alphabet.charAt(Math.floor(Math.random() * alphabet.length));
         ctx.fillText(text, i * fontSize, drops[i] * fontSize);
-        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
-          drops[i] = 0;
-        }
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
         drops[i]++;
       }
     }
 
     function startMatrixEffect() {
       document.body.classList.add('matrix-active');
-      if (!matrixInterval) {
-        matrixInterval = setInterval(drawMatrix, 40);
-      }
+      if (!matrixInterval) matrixInterval = setInterval(drawMatrix, 40);
     }
 
     function stopMatrixEffect() {
@@ -505,15 +487,12 @@
 
     window.addEventListener('resize', initMatrixSize);
 
-    // --- EMAIL SYSTEM ---
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzqmOUe_SMkZTuqze2q0xuQ_vAxhIlG7FGNL8NqN4kfvPl7cyywlTuzaiOLmCR5KPgP2Q/exec";
 
     let logoBase64 = "";
     let logoMime = "";
     let bgImageBase64 = "";
     let bgImageMime = "";
-    let bgMobileBase64 = "";
-    let bgMobileMime = "";
     let previewMode = "desktop";
     let previewAnimNonce = 0;
     let sampleInviteFileName = "thu-moi-mau.png";
@@ -539,7 +518,6 @@
 
     bindImageUpload('logoUpload', (b64, mime) => { logoBase64 = b64; logoMime = mime; });
     bindImageUpload('bgImageUpload', (b64, mime) => { bgImageBase64 = b64; bgImageMime = mime; });
-    bindImageUpload('bgMobileUpload', (b64, mime) => { bgMobileBase64 = b64; bgImageMime = bgImageMime || mime; });
 
     function cleanMultilineText(raw) {
       return (raw || "")
@@ -568,21 +546,20 @@
         body, table, td, div, p, span { font-family: 'Manrope', 'Segoe UI', Arial, sans-serif !important; }
         .mail-bg-layer {
           background-color: {{Bg_Main}};
-          background-image: url('cid:bg_mail_pc');
+          background-image: url('cid:bg_mail');
           background-size: cover;
           background-position: center;
           background-repeat: no-repeat;
         }
         @media only screen and (max-width: 720px) {
-          .col-split { display: block !important; width: 100% !important; max-width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; }
-          .col-pad { padding: 16px !important; }
-          .mail-bg-layer { background-image: url('cid:bg_mail_mobile') !important; }
+          .col-split { display: block !important; width: 100% !important; max-width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; margin-bottom: 14px !important; box-sizing: border-box !important; }
+          .col-pad { padding: 14px !important; }
         }
       </style>
     </head>
     <body style="margin: 0; padding: 0; background-color: {{Bg_Main}};">
       <div class="mail-bg-layer" style="padding: 24px 16px; font-family: 'Manrope', 'Segoe UI', Arial, sans-serif;">
-        <table align="center" width="100%" style="max-width: 1120px; background-color: rgba(255, 255, 255, 0.84); margin: auto; border-collapse: collapse; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.78); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);">
+        <table align="center" width="100%" style="max-width: 1120px; background-color: rgba(255, 255, 255, 0.86); margin: auto; border-collapse: collapse; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.8); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);">
           <tr>
             <td style="background-color: {{Bg_Header}}; color: #ffffff; padding: 16px 28px; font-size: 14px;">
               <table width="100%" style="color: #ffffff; font-family: 'Manrope', 'Segoe UI', Arial, sans-serif;">
@@ -598,18 +575,18 @@
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
                 <tr>
                   <td valign="top" width="52%" class="col-split" style="padding-right: 20px;">
-                    <div class="mail-stagger-1" style="text-align: center; background-color: rgba(255, 255, 255, 0.72); border-radius: 16px; padding: 18px 20px; border: 1px solid rgba(255, 255, 255, 0.75); margin-bottom: 16px;">
+                    <div class="mail-stagger-1" style="text-align: center; background-color: rgba(255, 255, 255, 0.76); border-radius: 16px; padding: 18px 20px; border: 1px solid rgba(255, 255, 255, 0.8); margin-bottom: 16px;">
                       <h2 style="margin: 0 0 12px 0; font-size: 21px; color: #1e293b; font-weight: 700;">{{Title_Logo}}</h2>
-                      <img src="cid:logo_event" style="max-width: 85%; height: auto;" alt="Event Logo" />
+                      <img src="cid:logo_event" width="380" style="width: 85%; max-width: 380px; height: auto; display: block; margin: 0 auto;" alt="Event Logo" />
                     </div>
-                    <div class="mail-stagger-2" style="background-color: {{Bg_Content}}; border-radius: 16px; padding: 20px 24px; font-size: 15px; color: #334155; line-height: 1.65; border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);">
+                    <div class="mail-stagger-2" style="background-color: {{Bg_Content}}; border-radius: 16px; padding: 20px 24px; font-size: 15px; color: #334155; line-height: 1.65; border: 1px solid rgba(255, 255, 255, 0.88); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);">
                       <p style="margin: 0 0 8px 0; font-size: 17px; color: #0f172a;">
                         <strong>Trân trọng kính mời: <span style="color: #2563eb;">Mr/Ms. {{Ho_Ten}}</span></strong>{{Chuc_Danh_Block}}
                       </p>
                       <p style="margin: 0 0 10px 0; font-size: 17px; color: #0f172a;"><strong>Tới tham dự sự kiện {{Event_Name}}</strong></p>
                       <div style="white-space: pre-line; text-align: left;">{{Main_Content}}</div>
                     </div>
-                    <table class="mail-stagger-3" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin-top: 16px; background-color: rgba(255, 255, 255, 0.76); border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.85); text-align: center; font-family: 'Manrope', 'Segoe UI', Arial, sans-serif;">
+                    <table class="mail-stagger-3" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin-top: 16px; background-color: rgba(255, 255, 255, 0.8); border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.88); text-align: center; font-family: 'Manrope', 'Segoe UI', Arial, sans-serif;">
                       <tr>
                         <td width="33.33%" valign="middle" style="padding: 12px 10px; font-size: 16px; font-weight: 700; line-height: 1.45; color: #0f172a; white-space: pre-line; word-break: break-word;">
                           {{Time}}
@@ -624,8 +601,8 @@
                     </table>
                   </td>
                   <td valign="middle" width="48%" class="col-split mail-stagger-4" style="padding-left: 10px; text-align: center;">
-                    <div style="background-color: rgba(255, 255, 255, 0.68); border-radius: 16px; padding: 18px; border: 1px solid rgba(255, 255, 255, 0.78);">
-                      <img src="cid:thu_moi_image" style="width: 100%; max-width: 520px; border-radius: 14px; display: block; margin: 0 auto 16px auto; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);" alt="Thư mời chi tiết" />
+                    <div style="background-color: rgba(255, 255, 255, 0.72); border-radius: 16px; padding: 18px; border: 1px solid rgba(255, 255, 255, 0.8);">
+                      <img src="cid:thu_moi_image" width="520" style="width: 100%; max-width: 520px; height: auto; border-radius: 14px; display: block; margin: 0 auto 16px auto; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);" alt="Thư mời chi tiết" />
                       <a href="{{Download_Url}}" target="_blank" style="display: inline-block; background-color: {{Bg_Header}}; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 10px; font-weight: 700; font-size: 14px;">
                         Tải thư mời
                       </a>
@@ -705,7 +682,6 @@
       if (!frame) return;
 
       const logoSrc = logoBase64 || 'logodark.svg';
-      const mobileBgSrc = bgMobileBase64 || bgImageBase64 || '';
       const placeholderInviteSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="680" viewBox="0 0 520 680">
           <rect width="520" height="680" rx="18" fill="#1e293b"/>
@@ -720,21 +696,19 @@
         .replace(/{{Download_Url}}/g, '#')
         .replace(/cid:logo_event/g, logoSrc)
         .replace(/cid:thu_moi_image/g, placeholderInviteSvg)
-        .replace(/cid:bg_mail_pc/g, bgImageBase64 || '')
-        .replace(/cid:bg_mail_mobile/g, mobileBgSrc);
+        .replace(/cid:bg_mail/g, bgImageBase64 || '');
 
       const previewAnimCss = `
-        @keyframes mailFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-        .mail-stagger-1,.mail-stagger-2,.mail-stagger-3,.mail-stagger-4{opacity:0;animation:mailFadeUp .6s cubic-bezier(.22,1,.36,1) forwards}
-        .mail-stagger-1{animation-delay:.06s}
-        .mail-stagger-2{animation-delay:.18s}
-        .mail-stagger-3{animation-delay:.3s}
-        .mail-stagger-4{animation-delay:.42s}
+        @keyframes mailFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        .mail-stagger-1,.mail-stagger-2,.mail-stagger-3,.mail-stagger-4{animation:mailFadeUp .55s cubic-bezier(.22,1,.36,1) both}
+        .mail-stagger-1{animation-delay:.05s}
+        .mail-stagger-2{animation-delay:.16s}
+        .mail-stagger-3{animation-delay:.27s}
+        .mail-stagger-4{animation-delay:.38s}
       `;
 
       const mobileOverride = previewMode === 'mobile'
-        ? `.col-split{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;}
-           .mail-bg-layer{background-image:url('${mobileBgSrc}')!important;}`
+        ? `.col-split{display:block!important;width:100%!important;max-width:100%!important;padding-left:0!important;padding-right:0!important;margin-bottom:14px!important;box-sizing:border-box!important;}`
         : '';
 
       html = html.replace('</style>', `${previewAnimCss}${mobileOverride}/*${previewAnimNonce}*/</style>`);
@@ -809,9 +783,7 @@
           return;
         }
         let scrambled = '';
-        for (let i = 0; i < 30; i++) {
-          scrambled += chars[Math.floor(Math.random() * chars.length)];
-        }
+        for (let i = 0; i < 30; i++) scrambled += chars[Math.floor(Math.random() * chars.length)];
         div.innerHTML = `<span style="color: #00ff41;">&gt; [ENCRYPTING] ${infoText}</span><br><span style="color: var(--matrix-dark);">  ↳ DATA_STREAM: ${scrambled}</span>`;
       }, 40);
 
@@ -856,8 +828,6 @@
         logoMime,
         bgImageBase64,
         bgImageMime,
-        bgMobileBase64: bgMobileBase64 || bgImageBase64,
-        bgMobileMime: bgMobileBase64 ? bgMobileMime : bgImageMime,
         isTest: true
       };
 
@@ -936,8 +906,6 @@
           logoMime,
           bgImageBase64,
           bgImageMime,
-          bgMobileBase64: bgMobileBase64 || bgImageBase64,
-          bgMobileMime: bgMobileBase64 ? bgMobileMime : bgImageMime,
           isTest: false
         };
 
