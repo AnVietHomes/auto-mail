@@ -306,31 +306,34 @@
       display: block;
     }
 
-    #progressBar {
+    .status {
+      margin-top: 24px;
+      font-weight: 600;
+      color: var(--text-main);
+      font-size: 14px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 10px;
+      color: var(--text-muted);
+    }
+    .progress-track {
       width: 100%;
       height: 12px;
-      margin-top: 14px;
       border-radius: 999px;
       background: var(--glass-input);
       border: 1px solid var(--glass-border);
       overflow: hidden;
     }
-    #progressBar::-webkit-progress-bar { background: transparent; }
-    #progressBar::-webkit-progress-value {
-      background: linear-gradient(90deg, var(--accent-1), var(--accent-2), var(--accent-3));
+    .progress-fill {
+      height: 100%;
+      width: 0%;
       border-radius: 999px;
-    }
-    #progressBar::-moz-progress-bar {
       background: linear-gradient(90deg, var(--accent-1), var(--accent-2), var(--accent-3));
-      border-radius: 999px;
-    }
-
-    .status {
-      margin-top: 24px;
-      font-weight: 600;
-      color: var(--text-main);
-      text-align: center;
-      font-size: 14px;
+      transition: width 0.25s ease;
     }
 
     .log-box {
@@ -479,8 +482,13 @@
     </div>
 
     <div class="status">
-      Tiến trình xử lý: <span id="progressText" style="color: #7dd3fc;">0 / 0</span>
-      <progress id="progressBar" value="0" max="100"></progress>
+      <div class="progress-meta">
+        <span>Tiến trình xử lý</span>
+        <span id="progressText" style="color: #7dd3fc;">0 / 0</span>
+      </div>
+      <div class="progress-track" aria-label="Tiến trình xử lý">
+        <div id="progressBar" class="progress-fill" style="width: 0%;"></div>
+      </div>
     </div>
     <div id="logBox" class="log-box">&gt; _ SYSTEM STANDBY. AWAITING USER COMMAND...</div>
   </div>
@@ -582,6 +590,20 @@
       department: "Chi nhánh Quảng Ninh",
       division: "Khối Kinh doanh"
     };
+
+    function setProgress(current, total, label = "") {
+      const bar = document.getElementById('progressBar');
+      const text = document.getElementById('progressText');
+      const safeTotal = Math.max(0, Number(total) || 0);
+      const safeCur = Math.max(0, Number(current) || 0);
+      const pct = safeTotal > 0 ? Math.min(100, (safeCur / safeTotal) * 100) : 0;
+
+      if (bar) bar.style.width = `${pct}%`;
+      if (text) {
+        const pctStr = safeTotal > 0 ? ` (${Math.round(pct)}%)` : "";
+        text.innerText = `${safeCur} / ${safeTotal}${pctStr}${label ? ` · ${label}` : ""}`;
+      }
+    }
 
     document.getElementById('logoUpload').addEventListener('change', function(e) {
       const file = e.target.files[0];
@@ -874,6 +896,7 @@
       testBtn.disabled = true;
       sendBtn.disabled = true;
       startDispatchMatrixMode();
+      setProgress(0, 1, "TEST");
 
       await syncCsvSample();
 
@@ -904,6 +927,7 @@
         matrixLogger.finish(`<span style="color: var(--error);">  ↳ [NET ERR] ${err.message}</span>`);
       }
 
+      setProgress(1, 1, "TEST");
       testBtn.disabled = false;
       sendBtn.disabled = false;
       setTimeout(stopDispatchMatrixMode, 1800);
@@ -931,24 +955,21 @@
       const preparedTemplate = buildPreparedTemplate();
       const text = await csvFile.text();
       const rows = text.split(/\r?\n/).filter(row => row.trim() !== '');
-      const total = rows.length - 1;
+      const validRows = rows.slice(1).map(parseCSVLine).filter(cols => Boolean(cols[0]));
+      const total = validRows.length;
 
       if (total <= 0) {
-        alert("File CSV trống!");
+        alert("File CSV trống hoặc không có email hợp lệ!");
         sendBtn.disabled = false;
         testBtn.disabled = false;
         stopDispatchMatrixMode();
         return;
       }
 
-      document.getElementById('progressBar').max = total;
-      document.getElementById('progressBar').value = 0;
-      document.getElementById('progressText').innerText = `0 / ${total}`;
-
+      setProgress(0, total);
       let processedCount = 0;
 
-      for (let i = 1; i < rows.length; i++) {
-        const cols = parseCSVLine(rows[i]);
+      for (const cols of validRows) {
         const email = cols[0] || "";
         const name = cols[1] || "";
         const title = cols[2] || "";
@@ -971,23 +992,20 @@
           isTest: false
         };
 
-        if (email) {
-          const matrixLogger = createMatrixLogLine(logBox, `${name} (${email})`);
-          try {
-            const res = await callGasApi(payload);
-            matrixLogger.finish(
-              res.success
-                ? `<span style="color: var(--success);">  ↳ [SYS.OK] Packet secured.</span>`
-                : `<span style="color: var(--error);">  ↳ [SYS.ERR] ${res.error}</span>`
-            );
-          } catch (err) {
-            matrixLogger.finish(`<span style="color: var(--error);">  ↳ [NET.ERR] ${err.message}</span>`);
-          }
+        const matrixLogger = createMatrixLogLine(logBox, `${name} (${email})`);
+        try {
+          const res = await callGasApi(payload);
+          matrixLogger.finish(
+            res.success
+              ? `<span style="color: var(--success);">  ↳ [SYS.OK] Packet secured.</span>`
+              : `<span style="color: var(--error);">  ↳ [SYS.ERR] ${res.error}</span>`
+          );
+        } catch (err) {
+          matrixLogger.finish(`<span style="color: var(--error);">  ↳ [NET.ERR] ${err.message}</span>`);
         }
 
         processedCount++;
-        document.getElementById('progressBar').value = processedCount;
-        document.getElementById('progressText').innerText = `${processedCount} / ${total}`;
+        setProgress(processedCount, total);
         await new Promise(r => setTimeout(r, 1000));
       }
 
