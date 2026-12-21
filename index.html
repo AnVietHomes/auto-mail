@@ -320,7 +320,7 @@
       <div class="section-title">1. Nguồn Dữ Liệu</div>
       <div class="grid-2">
         <div class="form-group">
-          <label>Link thư mục Google Drive (chứa ảnh cá nhân):</label>
+          <label>Link thư mục Google Drive (chứa ảnh cá nhân, bật quyền xem cho người có link):</label>
           <input type="text" id="driveId" placeholder="Dán link folder Drive vào đây...">
         </div>
         <div class="form-group">
@@ -346,15 +346,9 @@
           <input type="color" id="bgContent" value="#e0f2fe">
         </div>
       </div>
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Upload Logo Sự Kiện (Định dạng PNG/Trong suốt):</label>
-          <input type="file" id="logoUpload" accept="image/*">
-        </div>
-        <div class="form-group">
-          <label>Link nút "Tải thư mời" (tùy chọn, mặc định #):</label>
-          <input type="text" id="downloadUrl" placeholder="https://drive.google.com/... hoặc link tải chung">
-        </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Upload Logo Sự Kiện (Định dạng PNG/Trong suốt):</label>
+        <input type="file" id="logoUpload" accept="image/*">
       </div>
     </div>
 
@@ -398,7 +392,7 @@
       <div class="section-title">Xem trước giao diện mail (Live Preview)</div>
       <div class="preview-toolbar">
         <span style="font-size: 13px; color: var(--text-muted);">
-          Tự cập nhật khi đổi màu, logo, nội dung, link tải hoặc chọn file CSV. Ảnh thư mời riêng hiển thị khung mẫu nếu chưa đọc từ Drive.
+          Nút "Tải thư mời" sẽ tự động trỏ tới file ảnh riêng của từng nhân sự trên Google Drive khi gửi.
         </span>
         <div class="preview-modes">
           <button type="button" id="btnDesktopPreview" class="mode-btn active" onclick="setPreviewMode('desktop')">PC (Ngang)</button>
@@ -619,7 +613,6 @@
     }
 
     function buildPreparedTemplate() {
-      const downloadUrl = document.getElementById('downloadUrl').value.trim() || "#";
       return emailLayout
         .replace(/{{Bg_Header}}/g, document.getElementById('bgHeader').value)
         .replace(/{{Bg_Main}}/g, document.getElementById('bgMain').value)
@@ -629,8 +622,7 @@
         .replace(/{{Main_Content}}/g, document.getElementById('mainContent').value)
         .replace(/{{Time}}/g, document.getElementById('timeText').value)
         .replace(/{{Location}}/g, document.getElementById('locationText').value)
-        .replace(/{{Date}}/g, document.getElementById('dateText').value)
-        .replace(/{{Download_Url}}/g, downloadUrl);
+        .replace(/{{Date}}/g, document.getElementById('dateText').value);
     }
 
     function setPreviewMode(mode) {
@@ -658,6 +650,7 @@
       let html = buildPreparedTemplate()
         .replace(/{{Ho_Ten}}/g, samplePerson.name)
         .replace(/{{Chuc_Danh_Block}}/g, buildChucDanhBlock(samplePerson.title, samplePerson.department, samplePerson.division))
+        .replace(/{{Download_Url}}/g, '#')
         .replace(/cid:logo_event/g, logoSrc)
         .replace(/cid:thu_moi_image/g, placeholderInviteSvg);
 
@@ -704,7 +697,7 @@
 
     [
       'bgHeader', 'bgMain', 'bgContent', 'titleLogo', 'eventName',
-      'mainContent', 'timeText', 'locationText', 'dateText', 'downloadUrl'
+      'mainContent', 'timeText', 'locationText', 'dateText'
     ].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
