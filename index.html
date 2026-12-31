@@ -161,7 +161,9 @@
       color: var(--text-muted);
     }
 
-    input[type="text"], textarea {
+    input[type="text"],
+    input[type="datetime-local"],
+    textarea {
       width: 100%;
       padding: 13px 16px;
       background: var(--glass-input);
@@ -175,14 +177,21 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
       transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
-    input[type="text"]:focus, textarea:focus {
+    input[type="text"]:focus,
+    input[type="datetime-local"]:focus,
+    textarea:focus {
       outline: none;
       border-color: rgba(125, 211, 252, 0.8);
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
       background: rgba(10, 17, 34, 0.62);
     }
 
+    input[type="datetime-local"] {
+      color-scheme: dark;
+    }
+
     body.matrix-dispatching input[type="text"],
+    body.matrix-dispatching input[type="datetime-local"],
     body.matrix-dispatching textarea {
       color: #e0f2fe;
       border-color: rgba(165, 243, 252, 0.42);
@@ -256,6 +265,19 @@
       color: #ffffff;
     }
 
+    .secondary-btn {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.26), rgba(56, 189, 248, 0.26));
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      height: 48px;
+      padding: 0 18px;
+    }
+    .secondary-btn:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.4), rgba(56, 189, 248, 0.4));
+      color: #ffffff;
+    }
+
     .preview-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -304,6 +326,30 @@
       width: 390px;
       margin: 0 auto;
       display: block;
+    }
+
+    .queue-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .queue-table th, .queue-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--glass-border);
+      text-align: left;
+    }
+    .queue-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 11px;
+      letter-spacing: 0.7px;
+    }
+    .mini-btn {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 11px;
+      border-radius: 10px;
     }
 
     .status {
@@ -470,7 +516,7 @@
     </div>
 
     <div class="section">
-      <div class="section-title">4. Gửi Test & Thực Thi</div>
+      <div class="section-title">4. Gửi Test, Gửi Ngay & Hẹn Giờ</div>
       <div class="grid-2" style="align-items: end; margin-bottom: 18px;">
         <div class="form-group" style="margin-bottom: 0;">
           <label>Email nhận mail test (kiểm tra layout thật trước khi gửi):</label>
@@ -478,7 +524,38 @@
         </div>
         <button type="button" id="testBtn" class="test-btn" onclick="sendTestEmail()">Gửi mail test</button>
       </div>
-      <button id="sendBtn" onclick="startSending()">Khởi động hệ thống gửi mail</button>
+      <button id="sendBtn" onclick="startSending()">Khởi động hệ thống gửi mail ngay</button>
+      <div class="grid-2" style="align-items: end; margin-top: 18px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label>Hẹn giờ gửi chiến dịch (giờ địa phương):</label>
+          <input type="datetime-local" id="scheduleTime">
+        </div>
+        <button type="button" id="scheduleBtn" class="secondary-btn" onclick="scheduleSending()">Lên lịch gửi mail</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="preview-toolbar" style="margin-bottom: 10px;">
+        <div class="section-title" style="margin-bottom: 0;">5. Hàng đợi hẹn giờ (Google Sheet)</div>
+        <button type="button" class="mode-btn" onclick="refreshScheduleJobs()">Làm mới danh sách</button>
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tiêu đề</th>
+              <th>Thời gian hẹn</th>
+              <th>Tiến độ</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="queueTableBody">
+            <tr><td colspan="6" style="color: var(--text-muted);">Bấm "Làm mới danh sách" để tải hàng đợi.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="status">
@@ -839,7 +916,10 @@
       }
     });
     document.getElementById('csvUpload').addEventListener('change', syncCsvSample);
-    window.addEventListener('DOMContentLoaded', renderLivePreview);
+    window.addEventListener('DOMContentLoaded', () => {
+      renderLivePreview();
+      refreshScheduleJobs();
+    });
 
     async function callGasApi(payload) {
       const response = await fetch(GAS_WEB_APP_URL, {
@@ -878,6 +958,23 @@
           container.scrollTop = container.scrollHeight;
         }
       };
+    }
+
+    async function parseRecipientsFromCsv(csvFile) {
+      const text = await csvFile.text();
+      const rows = text.split(/\r?\n/).filter(row => row.trim() !== '');
+      return rows.slice(1)
+        .map(parseCSVLine)
+        .filter(cols => Boolean(cols[0]))
+        .map(cols => ({
+          email: cols[0] || "",
+          name: cols[1] || "",
+          title: cols[2] || "",
+          department: cols[3] || "",
+          division: cols[4] || "",
+          chucDanhBlock: buildChucDanhBlock(cols[2] || "", cols[3] || "", cols[4] || ""),
+          imageFileName: cols[5] || ""
+        }));
     }
 
     async function sendTestEmail() {
@@ -953,10 +1050,8 @@
       logBox.innerHTML = "&gt; ESTABLISHING SECURE CONNECTION...<br>&gt; COMPILING DATA BLOCKS...<br><br>";
 
       const preparedTemplate = buildPreparedTemplate();
-      const text = await csvFile.text();
-      const rows = text.split(/\r?\n/).filter(row => row.trim() !== '');
-      const validRows = rows.slice(1).map(parseCSVLine).filter(cols => Boolean(cols[0]));
-      const total = validRows.length;
+      const recipients = await parseRecipientsFromCsv(csvFile);
+      const total = recipients.length;
 
       if (total <= 0) {
         alert("File CSV trống hoặc không có email hợp lệ!");
@@ -969,19 +1064,12 @@
       setProgress(0, total);
       let processedCount = 0;
 
-      for (const cols of validRows) {
-        const email = cols[0] || "";
-        const name = cols[1] || "";
-        const title = cols[2] || "";
-        const department = cols[3] || "";
-        const division = cols[4] || "";
-        const imageFileName = cols[5] || "";
-
+      for (const person of recipients) {
         const payload = {
-          email,
-          name,
-          chucDanhBlock: buildChucDanhBlock(title, department, division),
-          imageFileName,
+          email: person.email,
+          name: person.name,
+          chucDanhBlock: person.chucDanhBlock,
+          imageFileName: person.imageFileName,
           driveFolderId: driveId,
           subject,
           preparedHtmlTemplate: preparedTemplate,
@@ -992,7 +1080,7 @@
           isTest: false
         };
 
-        const matrixLogger = createMatrixLogLine(logBox, `${name} (${email})`);
+        const matrixLogger = createMatrixLogLine(logBox, `${person.name} (${person.email})`);
         try {
           const res = await callGasApi(payload);
           matrixLogger.finish(
@@ -1014,6 +1102,91 @@
       sendBtn.disabled = false;
       testBtn.disabled = false;
       setTimeout(stopDispatchMatrixMode, 2200);
+    }
+
+    async function scheduleSending() {
+      const driveId = extractDriveId(document.getElementById('driveId').value);
+      const csvFile = document.getElementById('csvUpload').files[0];
+      const subject = document.getElementById('subject').value.trim();
+      const scheduleVal = document.getElementById('scheduleTime').value;
+
+      if (!driveId || !csvFile || !logoBase64 || !subject || !scheduleVal) {
+        alert("Cần đủ: Link Drive, Logo, File CSV, Tiêu đề và Thời gian hẹn giờ.");
+        return;
+      }
+
+      const scheduledAtIso = new Date(scheduleVal).toISOString();
+      const recipients = await parseRecipientsFromCsv(csvFile);
+      if (!recipients.length) {
+        alert("File CSV không có người nhận hợp lệ.");
+        return;
+      }
+
+      const btn = document.getElementById('scheduleBtn');
+      btn.disabled = true;
+      startDispatchMatrixMode();
+      setProgress(0, recipients.length, "SCHEDULE");
+
+      try {
+        const res = await callGasApi({
+          action: "schedule",
+          scheduledAtIso,
+          driveFolderId: driveId,
+          subject,
+          recipients,
+          preparedHtmlTemplate: buildPreparedTemplate(),
+          logoBase64,
+          logoMime,
+          bgImageBase64,
+          bgImageMime
+        });
+        if (!res.success) throw new Error(res.error || "Không tạo được lịch.");
+        const logBox = document.getElementById('logBox');
+        logBox.innerHTML += `<br><span style="color: var(--success);">&gt; [SCHEDULED] ${res.jobId} (${res.totalCount} mail) lúc ${new Date(scheduledAtIso).toLocaleString('vi-VN')}</span>`;
+        logBox.scrollTop = logBox.scrollHeight;
+        setProgress(recipients.length, recipients.length, "QUEUED");
+        await refreshScheduleJobs();
+      } catch (err) {
+        alert("Lỗi hẹn giờ: " + err.message);
+      } finally {
+        btn.disabled = false;
+        setTimeout(stopDispatchMatrixMode, 1200);
+      }
+    }
+
+    async function refreshScheduleJobs() {
+      const tbody = document.getElementById('queueTableBody');
+      try {
+        const res = await callGasApi({ action: "list_jobs" });
+        const jobs = res.jobs || [];
+        if (!jobs.length) {
+          tbody.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted);">Chưa có lịch gửi nào.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = jobs.map(j => `
+          <tr>
+            <td>${j.jobId}</td>
+            <td>${j.subject}</td>
+            <td>${new Date(j.scheduledAtIso).toLocaleString('vi-VN')}</td>
+            <td>${j.sentCount} / ${j.totalCount}</td>
+            <td>${j.status}</td>
+            <td>
+              ${j.status === "PENDING"
+                ? `<button type="button" class="mini-btn" onclick="updateJobState('${j.jobId}','cancel_job')">Hủy</button>`
+                : (j.status === "ERROR" || j.status === "CANCELLED")
+                  ? `<button type="button" class="mini-btn" onclick="updateJobState('${j.jobId}','retry_job')">Chạy lại</button>`
+                  : "-"}
+            </td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="color: var(--error);">Lỗi tải hàng đợi: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function updateJobState(jobId, action) {
+      await callGasApi({ action, jobId });
+      await refreshScheduleJobs();
     }
   </script>
 </body>
